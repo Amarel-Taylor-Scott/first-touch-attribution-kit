@@ -1,0 +1,11 @@
+{
+  "name": "@teleion/first-touch-attribution-kit",
+  "version": "0.1.0",
+  "description": "Zero-dependency, zero-PII, configurable first-touch UTM/ref attribution persistence with unknown-bucket validation.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": { ".": "./src/index.js" },
+  "scripts": { "test": "node --test test/*.test.js" },
+  "license": "MIT",
+  "files": ["src/", "README.md", "LICENSE"]
+}
