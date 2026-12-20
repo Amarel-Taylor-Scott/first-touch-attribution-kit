@@ -1,11 +1,14 @@
 {
   "name": "@teleion/first-touch-attribution-kit",
-  "version": "0.1.0",
-  "description": "Zero-dependency, zero-PII, configurable first-touch UTM/ref attribution persistence with unknown-bucket validation.",
+  "version": "0.2.0",
+  "description": "Zero-dependency, zero-PII, configurable first-touch UTM/ref attribution persistence and measured-only funnel cohort scorecard.",
   "type": "module",
   "main": "./src/index.js",
-  "exports": { ".": "./src/index.js" },
+  "exports": {
+    ".": "./src/index.js",
+    "./scorecard": "./src/scorecard.js"
+  },
   "scripts": { "test": "node --test test/*.test.js" },
   "license": "MIT",
-  "files": ["src/", "README.md", "LICENSE"]
+  "files": ["src/", "config/", "README.md", "SKILL.md", "LICENSE"]
 }

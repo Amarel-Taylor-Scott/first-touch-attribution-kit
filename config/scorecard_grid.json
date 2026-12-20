@@ -1,0 +1,31 @@
+{
+  "schema_id": "universal.attribution_scorecard_grid.v1",
+  "generation": 1,
+  "axes": {
+    "minSampleCount": { "type": "integer_range", "low": 1, "high": 1000, "default": 5 },
+    "rateRoundFactor": { "type": "choice", "choices": [100, 1000, 10000], "default": 10000 },
+    "unknownShareAlertThreshold": { "type": "choice", "choices": [0.1, 0.25, 0.5], "default": 0.25 }
+  },
+  "default_cell": {
+    "unknownBucket": "unknown_source",
+    "minSampleCount": 5,
+    "rateRoundFactor": 10000,
+    "unknownShareAlertThreshold": 0.25,
+    "stageOrder": ["visit", "activation", "conversion"],
+    "allowedProvenance": ["measured", "modeled"],
+    "piiFieldBlocklist": [
+      "email",
+      "phone",
+      "ip",
+      "ip_address",
+      "full_name",
+      "first_name",
+      "last_name",
+      "address",
+      "ssn",
+      "cookie",
+      "authorization",
+      "token"
+    ]
+  }
+}

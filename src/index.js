@@ -120,3 +120,5 @@ export function createAttributionCapture(config) {
 
   return { captureFirstTouch, readPersisted, toHiddenFormPayload, bindHiddenFormInputs };
 }
+
+export { assertZeroPiiRecord, computeCohortScorecard } from "./scorecard.js";
