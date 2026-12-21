@@ -1,11 +1,14 @@
 /**
- * Universal first-touch attribution capture & hidden-field binder (zero PII).
+ * Universal first-touch and dual-mode (first_touch + last_non_direct_touch)
+ * attribution capture and hidden-field binder (zero PII).
  * Parameterized via injected config object (no hardcoded expiry/keys).
  */
 export function createAttributionCapture(config) {
   const storageKey = config.storageKey;
+  const dualStorageKey = config.dualStorageKey || `${storageKey}_dual`;
   const unknownBucket = config.unknownBucket;
   const ttlMs = config.ttlMs;
+  const lastTouchTtlMs = config.lastTouchTtlMs === undefined ? ttlMs : config.lastTouchTtlMs;
   const validCodes = new Set(config.validCodes || []);
 
   function readPersisted(storage, nowMs) {
@@ -15,6 +18,27 @@ export function createAttributionCapture(config) {
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed.capturedAtMs !== "number") return null;
       if (nowMs - parsed.capturedAtMs > ttlMs) return null;
+      return parsed;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function readPersistedDual(storage, nowMs) {
+    try {
+      const raw = storage.getItem(dualStorageKey);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || !parsed.first_touch) return null;
+      const ftMs = parsed.first_touch.capturedAtMs;
+      if (typeof ftMs !== "number" || nowMs - ftMs > ttlMs) return null;
+      if (
+        parsed.last_non_direct_touch &&
+        typeof parsed.last_non_direct_touch.capturedAtMs === "number" &&
+        nowMs - parsed.last_non_direct_touch.capturedAtMs > lastTouchTtlMs
+      ) {
+        parsed.last_non_direct_touch = null;
+      }
       return parsed;
     } catch (_err) {
       return null;
@@ -64,13 +88,8 @@ export function createAttributionCapture(config) {
     );
   }
 
-  function captureFirstTouch(urlString, storage, nowMs) {
-    const existing = readPersisted(storage, nowMs);
-    const candidate = extractFromUrl(urlString, nowMs);
-    if (existing && (isAttributed(existing) || !candidate)) {
-      return existing;
-    }
-    const fresh = candidate || {
+  function buildDirectRecord(urlString, nowMs) {
+    return {
       sourceCode: unknownBucket,
       rawRefPresent: false,
       hasAttributionSignal: false,
@@ -83,8 +102,64 @@ export function createAttributionCapture(config) {
       capturedAtMs: nowMs,
       capturedAtIso: new Date(nowMs).toISOString(),
     };
+  }
+
+  function captureFirstTouch(urlString, storage, nowMs) {
+    const existing = readPersisted(storage, nowMs);
+    const candidate = extractFromUrl(urlString, nowMs);
+    if (existing && (isAttributed(existing) || !candidate)) {
+      return existing;
+    }
+    const fresh = candidate || buildDirectRecord(urlString, nowMs);
     storage.setItem(storageKey, JSON.stringify(fresh));
     return fresh;
+  }
+
+  function captureDualTouch(urlString, storage, nowMs) {
+    const existingEnvelope = readPersistedDual(storage, nowMs);
+    const candidate = extractFromUrl(urlString, nowMs);
+    const nowIso = new Date(nowMs).toISOString();
+
+    let firstTouch;
+    if (existingEnvelope && existingEnvelope.first_touch) {
+      firstTouch = isAttributed(existingEnvelope.first_touch) || !candidate
+        ? existingEnvelope.first_touch
+        : candidate;
+    } else {
+      const legacyFirst = readPersisted(storage, nowMs);
+      if (legacyFirst && (isAttributed(legacyFirst) || !candidate)) {
+        firstTouch = legacyFirst;
+      } else {
+        firstTouch = candidate || buildDirectRecord(urlString, nowMs);
+      }
+    }
+
+    let lastNonDirectTouch = existingEnvelope ? existingEnvelope.last_non_direct_touch || null : null;
+    if (candidate) {
+      lastNonDirectTouch = candidate;
+    } else if (!lastNonDirectTouch && isAttributed(firstTouch)) {
+      lastNonDirectTouch = firstTouch;
+    }
+
+    const touchCount = (existingEnvelope && typeof existingEnvelope.touch_count === "number"
+      ? existingEnvelope.touch_count
+      : 0) + 1;
+
+    const envelope = {
+      schema_version: "dual_touch_envelope.v1",
+      attribution_mode: "dual_touch",
+      first_touch: firstTouch,
+      last_non_direct_touch: lastNonDirectTouch,
+      direct_touch_fallback: !lastNonDirectTouch,
+      touch_count: touchCount,
+      last_seen_path: new URL(urlString).pathname,
+      last_seen_ms: nowMs,
+      last_seen_iso: nowIso,
+    };
+
+    storage.setItem(storageKey, JSON.stringify(firstTouch));
+    storage.setItem(dualStorageKey, JSON.stringify(envelope));
+    return envelope;
   }
 
   function toHiddenFormPayload(record) {
@@ -101,8 +176,29 @@ export function createAttributionCapture(config) {
     };
   }
 
-  function bindHiddenFormInputs(formEl, record, docRef) {
-    const payload = toHiddenFormPayload(record);
+  function toDualTouchHiddenFormPayload(envelope) {
+    const ft = (envelope && envelope.first_touch) || {};
+    const lnd = (envelope && envelope.last_non_direct_touch) || {};
+    return {
+      ...toHiddenFormPayload(ft),
+      attribution_mode: (envelope && envelope.attribution_mode) || "dual_touch",
+      touch_count: String((envelope && envelope.touch_count) || 1),
+      last_non_direct_source_code: lnd.sourceCode || unknownBucket,
+      last_non_direct_utm_source: lnd.utmSource || "",
+      last_non_direct_utm_medium: lnd.utmMedium || "",
+      last_non_direct_utm_campaign: lnd.utmCampaign || "",
+      last_non_direct_utm_content: lnd.utmContent || "",
+      last_non_direct_utm_term: lnd.utmTerm || "",
+      last_non_direct_landing_path: lnd.landingPath || "",
+      last_non_direct_iso: lnd.capturedAtIso || "",
+    };
+  }
+
+  function bindHiddenFormInputs(formEl, recordOrEnvelope, docRef) {
+    const payload =
+      recordOrEnvelope && recordOrEnvelope.first_touch
+        ? toDualTouchHiddenFormPayload(recordOrEnvelope)
+        : toHiddenFormPayload(recordOrEnvelope);
     const d = docRef || (formEl && formEl.ownerDocument);
     if (!formEl || !d || typeof d.createElement !== "function") return payload;
     for (const [name, value] of Object.entries(payload)) {
@@ -118,7 +214,23 @@ export function createAttributionCapture(config) {
     return payload;
   }
 
-  return { captureFirstTouch, readPersisted, toHiddenFormPayload, bindHiddenFormInputs };
+  return {
+    captureFirstTouch,
+    captureDualTouch,
+    readPersisted,
+    readPersistedDual,
+    toHiddenFormPayload,
+    toDualTouchHiddenFormPayload,
+    bindHiddenFormInputs,
+  };
 }
 
 export { assertZeroPiiRecord, computeCohortScorecard } from "./scorecard.js";
+export {
+  buildCloudflareAnalyticsEngineBlueprint,
+  buildDuckDbSchemaBlueprint,
+  buildPostgresSchemaBlueprint,
+  formatAnalyticsEngineDataPoint,
+  formatSqlEventRow,
+  renderAllSchemaBlueprints,
+} from "./blueprints.js";

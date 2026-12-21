@@ -1,0 +1,87 @@
+{
+  "target": "cloudflare_workers_analytics_engine",
+  "schema_version": "v1",
+  "wrangler_binding": {
+    "analytics_engine_datasets": [
+      {
+        "binding": "ATTRIBUTION_ANALYTICS",
+        "dataset": "attribution_events_v1"
+      }
+    ]
+  },
+  "zero_pii_guarantee": true,
+  "index_field": "first_touch_source_code",
+  "blobs": [
+    {
+      "slot": "blob1",
+      "field": "provenance"
+    },
+    {
+      "slot": "blob2",
+      "field": "stage"
+    },
+    {
+      "slot": "blob3",
+      "field": "attribution_mode"
+    },
+    {
+      "slot": "blob4",
+      "field": "first_touch_source_code"
+    },
+    {
+      "slot": "blob5",
+      "field": "first_touch_utm_source"
+    },
+    {
+      "slot": "blob6",
+      "field": "first_touch_utm_medium"
+    },
+    {
+      "slot": "blob7",
+      "field": "first_touch_utm_campaign"
+    },
+    {
+      "slot": "blob8",
+      "field": "first_touch_landing_path"
+    },
+    {
+      "slot": "blob9",
+      "field": "last_non_direct_source_code"
+    },
+    {
+      "slot": "blob10",
+      "field": "last_non_direct_utm_source"
+    },
+    {
+      "slot": "blob11",
+      "field": "last_non_direct_utm_medium"
+    },
+    {
+      "slot": "blob12",
+      "field": "last_non_direct_utm_campaign"
+    },
+    {
+      "slot": "blob13",
+      "field": "last_non_direct_landing_path"
+    },
+    {
+      "slot": "blob14",
+      "field": "surface_id"
+    }
+  ],
+  "doubles": [
+    {
+      "slot": "double1",
+      "field": "event_count"
+    },
+    {
+      "slot": "double2",
+      "field": "touch_count"
+    },
+    {
+      "slot": "double3",
+      "field": "first_touch_age_sec"
+    }
+  ],
+  "sample_sql": "SELECT\n  blob4 AS first_touch_source_code,\n  blob9 AS last_non_direct_source_code,\n  blob2 AS stage,\n  SUM(_sample_interval * double1) AS measured_events\nFROM attribution_events_v1\nWHERE blob1 = 'measured'\nGROUP BY first_touch_source_code, last_non_direct_source_code, stage\nORDER BY measured_events DESC;"
+}

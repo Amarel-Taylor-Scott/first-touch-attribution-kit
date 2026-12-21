@@ -4,13 +4,22 @@
   "axes": {
     "minSampleCount": { "type": "integer_range", "low": 1, "high": 1000, "default": 5 },
     "rateRoundFactor": { "type": "choice", "choices": [100, 1000, 10000], "default": 10000 },
-    "unknownShareAlertThreshold": { "type": "choice", "choices": [0.1, 0.25, 0.5], "default": 0.25 }
+    "unknownShareAlertThreshold": { "type": "choice", "choices": [0.1, 0.25, 0.5], "default": 0.25 },
+    "attributionMode": { "type": "choice", "choices": ["first_touch", "last_non_direct_touch", "dual_touch"], "default": "dual_touch" },
+    "analyticsEngineMaxBlobs": { "type": "integer_range", "low": 1, "high": 20, "default": 20 },
+    "analyticsEngineMaxDoubles": { "type": "integer_range", "low": 1, "high": 20, "default": 20 }
   },
   "default_cell": {
     "unknownBucket": "unknown_source",
     "minSampleCount": 5,
     "rateRoundFactor": 10000,
     "unknownShareAlertThreshold": 0.25,
+    "attributionMode": "dual_touch",
+    "schemaVersion": "v1",
+    "defaultTableName": "attribution_events_v1",
+    "defaultDatasetName": "attribution_events_v1",
+    "analyticsEngineMaxBlobs": 20,
+    "analyticsEngineMaxDoubles": 20,
     "stageOrder": ["visit", "activation", "conversion"],
     "allowedProvenance": ["measured", "modeled"],
     "piiFieldBlocklist": [
